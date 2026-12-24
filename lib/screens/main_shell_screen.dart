@@ -1,4 +1,4 @@
-import 'package:bungkus_lagi/beranda_screen.dart';
+import 'package:bungkus_lagi/screens/beranda_screen.dart';
 import 'package:bungkus_lagi/food/food_bloc.dart';
 import 'package:bungkus_lagi/food/food_event.dart';
 import 'package:bungkus_lagi/food/food_state.dart';

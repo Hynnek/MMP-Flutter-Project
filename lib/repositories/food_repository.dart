@@ -4,6 +4,7 @@ import 'package:bungkus_lagi/models/app_notification.dart';
 import 'package:bungkus_lagi/models/food.dart';
 import 'package:bungkus_lagi/models/food_claim.dart';
 import 'package:bungkus_lagi/services/food_db.dart';
+import 'package:flutter/foundation.dart';
 
 abstract class FoodRepository {
   Future<List<Food>> getFoods({bool forceRefresh = false});
@@ -43,7 +44,8 @@ class AppFoodRepository implements FoodRepository {
         }
         await _safeCacheFoods(seeds);
         return seeds;
-      } catch (_) {
+      } catch (e) {
+        debugPrint('ERROR FIRESTORE getFoods: $e');
       }
     }
 
@@ -55,7 +57,8 @@ class AppFoodRepository implements FoodRepository {
       final seeds = buildSeedFoods();
       await _foodDb.saveFoods(seeds);
       return seeds;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('ERROR SQLITE getFoods: $e');
       return buildSeedFoods();
     }
   }
@@ -64,18 +67,12 @@ class AppFoodRepository implements FoodRepository {
   Future<Food> addFood(Food food) async {
     final normalized = food.id.isEmpty
         ? food.copyWith(
-            id: 'food-${DateTime.now().microsecondsSinceEpoch}',
-            createdAt: food.createdAt ?? DateTime.now(),
-          )
+      id: 'food-${DateTime.now().microsecondsSinceEpoch}',
+      createdAt: food.createdAt ?? DateTime.now(),
+    )
         : food;
 
-    if (_firestore.isAvailable) {
-      try {
-        await _firestore.addFood(normalized);
-      } catch (_) {
-      }
-    }
-
+    // 1. Simpan ke SQLite terlebih dahulu
     try {
       await _foodDb.insertFood(normalized);
       await _foodDb.insertNotification(
@@ -83,12 +80,23 @@ class AppFoodRepository implements FoodRepository {
           id: 'notif-${DateTime.now().microsecondsSinceEpoch}',
           title: 'Berhasil membagikan makanan!',
           body:
-              '${normalized.title} (${normalized.remainingPortion} porsi) kini tampil untuk komunitas sekitar.',
+          '${normalized.title} (${normalized.remainingPortion} porsi) kini tampil untuk komunitas sekitar.',
           createdAt: DateTime.now(),
           isRead: false,
         ),
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('ERROR SQLITE addFood: $e');
+    }
+
+    // 2. Baru sinkronkan ke Firestore
+    if (_firestore.isAvailable) {
+      try {
+        await _firestore.addFood(normalized);
+      } catch (e) {
+        debugPrint('ERROR FIRESTORE addFood: $e');
+      }
+    }
 
     return normalized;
   }
@@ -114,38 +122,54 @@ class AppFoodRepository implements FoodRepository {
       id: 'notif-${DateTime.now().microsecondsSinceEpoch}',
       title: 'Klaim berhasil: ${food.title}',
       body:
-          'Ambil $safePortions porsi di ${food.sellerName} sebelum pukul ${food.pickupDeadline}.',
+      'Ambil $safePortions porsi di ${food.sellerName} sebelum pukul ${food.pickupDeadline}.',
       createdAt: DateTime.now(),
       isRead: false,
     );
-
-    if (_firestore.isAvailable) {
-      try {
-        await _firestore.updateFoodPortion(food.id, updatedPortion);
-        await _firestore.addClaim(claim);
-        await _firestore.addNotification(notification);
-      } catch (_) {}
-    }
 
     try {
       await _foodDb.updateFoodPortion(food.id, updatedPortion);
       await _foodDb.insertClaim(claim);
       await _foodDb.insertNotification(notification);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('ERROR SQLITE claimFood: $e');
+    }
 
+    if (_firestore.isAvailable) {
+      try {
+        _firestore.updateFoodPortion(food.id, updatedPortion).catchError((e) {
+          debugPrint('ERROR FIRESTORE updateFoodPortion: $e');
+        });
+        _firestore.addClaim(claim).catchError((e) {
+          debugPrint('ERROR FIRESTORE addClaim: $e');
+        });
+        _firestore.addNotification(notification).catchError((e) {
+          debugPrint('ERROR FIRESTORE addNotification: $e');
+        });
+      } catch (e) {
+        debugPrint('ERROR FIRESTORE claimFood: $e');
+      }
+    }
     return claim;
   }
 
   @override
   Future<void> deleteFood(String foodId) async {
+    // 1. Hapus di SQLite dulu
+    try {
+      await _foodDb.deleteFood(foodId);
+    } catch (e) {
+      debugPrint('ERROR SQLITE deleteFood: $e');
+    }
+
+    // 2. Baru hapus di Firestore
     if (_firestore.isAvailable) {
       try {
         await _firestore.deleteFood(foodId);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('ERROR FIRESTORE deleteFood: $e');
+      }
     }
-    try {
-      await _foodDb.deleteFood(foodId);
-    } catch (_) {}
   }
 
   @override
@@ -156,15 +180,20 @@ class AppFoodRepository implements FoodRepository {
         if (remoteClaims.isNotEmpty) {
           try {
             await _foodDb.saveClaims(remoteClaims);
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('ERROR SQLITE saveClaims: $e');
+          }
           return remoteClaims;
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('ERROR FIRESTORE getClaims: $e');
+      }
     }
 
     try {
       return await _foodDb.getClaims();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('ERROR SQLITE getClaims: $e');
       return const [];
     }
   }
@@ -177,10 +206,14 @@ class AppFoodRepository implements FoodRepository {
         if (remote.isNotEmpty) {
           try {
             await _foodDb.saveNotifications(remote);
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('ERROR SQLITE saveNotifications: $e');
+          }
           return remote;
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('ERROR FIRESTORE getNotifications: $e');
+      }
     }
 
     try {
@@ -189,7 +222,8 @@ class AppFoodRepository implements FoodRepository {
       final seeds = buildSeedNotifications();
       await _foodDb.saveNotifications(seeds);
       return seeds;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('ERROR SQLITE getNotifications: $e');
       return buildSeedNotifications();
     }
   }
@@ -198,12 +232,16 @@ class AppFoodRepository implements FoodRepository {
   Future<void> markAllNotificationsRead() async {
     try {
       await _foodDb.markAllNotificationsRead();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('ERROR SQLITE markAllNotificationsRead: $e');
+    }
   }
 
   Future<void> _safeCacheFoods(List<Food> foods) async {
     try {
       await _foodDb.saveFoods(foods);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('ERROR SQLITE _safeCacheFoods: $e');
+    }
   }
 }

@@ -7,7 +7,7 @@ class GeminiService {
   GeminiService({
     http.Client? client,
     String? apiKey,
-    this.model = 'gemini-2.5-flash',
+    this.model = 'gemini-3.5-flash-lite',
   })  : _client = client ?? http.Client(),
         _apiKey = apiKey ?? const String.fromEnvironment('GEMINI_API_KEY');
 
