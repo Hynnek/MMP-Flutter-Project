@@ -15,3 +15,12 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+# MMP-Flutter-Project
+MMP Flutter Project - (Nama Topik)
+
+Authors:
+Jesselyn Christie - 224117132
+Shannon Imogen - 224117139
+Surya Hia - 224117140
+Valentino Kenny Hartanto - 224117142
