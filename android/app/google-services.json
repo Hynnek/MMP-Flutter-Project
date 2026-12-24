@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "50054024040",
+    "project_id": "bungkus-lagi-project",
+    "storage_bucket": "bungkus-lagi-project.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:50054024040:android:ad0c170fa321641aeaa4dd",
+        "android_client_info": {
+          "package_name": "com.example.bungkus_lagi"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCicxiHy_3tUTG-NzchYUghOdcda7OXkkk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
